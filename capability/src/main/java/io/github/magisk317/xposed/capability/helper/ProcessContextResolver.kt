@@ -1,6 +1,8 @@
 package io.github.magisk317.xposed.capability.helper
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import io.github.magisk317.xposed.logging.XLog
 
 /**
  * Resolves the context that belongs to the process currently making an IPC call.
@@ -25,14 +27,51 @@ object ProcessContextResolver {
         return resolved.also { reflected = it }
     }
 
-    fun resolveForPackage(packageName: String, fallback: Context? = null): Context? {
+    fun resolveForPackage(
+        packageName: String,
+        fallback: Context? = null,
+        requireAttributionPackage: Boolean = true,
+    ): Context? {
         val base = resolve(fallback) ?: return null
-        if (packageName.isBlank() || base.packageName == packageName) return base
-        val packageContext = runCatching {
+        if (packageName.isBlank() ||
+            (base.packageName == packageName &&
+                (!requireAttributionPackage || base.opPackageName == packageName))
+        ) {
+            return base
+        }
+
+        val packageContext = attempt("create_package_context", packageName) {
             base.createPackageContext(packageName, Context.CONTEXT_IGNORE_SECURITY)
-        }.getOrNull()
-        if (packageContext?.opPackageName == packageName) return packageContext
-        return createAppContextWithAttribution(packageName) ?: packageContext ?: base
+        }
+        packageContext?.takeIf { isUsableForPackage(it, packageName, requireAttributionPackage) }?.let {
+            return it
+        }
+
+        // Keep code loading opt-in. The hidden ContextImpl paths enter LoadedApk class loading
+        // while a package can still be initializing, which is fragile with Xposed classloader
+        // hooks. They remain diagnostic fallbacks for ROMs where createPackageContext cannot
+        // produce a module resource context.
+        val applicationContext = attempt("create_application_context", packageName) {
+            val applicationInfo = base.packageManager.getApplicationInfo(packageName, 0)
+            val method = Context::class.java.getDeclaredMethod(
+                "createApplicationContext",
+                ApplicationInfo::class.java,
+                Int::class.javaPrimitiveType,
+            ).apply {
+                isAccessible = true
+            }
+            method.invoke(base, applicationInfo, Context.CONTEXT_IGNORE_SECURITY) as? Context
+        }
+        applicationContext?.takeIf { isUsableForPackage(it, packageName, requireAttributionPackage) }?.let {
+            return it
+        }
+
+        return createAppContextWithAttribution(packageName)?.takeIf {
+            isUsableForPackage(it, packageName, requireAttributionPackage)
+        }
+            ?: packageContext?.takeIf { isUsableForPackage(it, packageName, requireAttributionPackage) }
+            ?: applicationContext?.takeIf { isUsableForPackage(it, packageName, requireAttributionPackage) }
+            ?: base.takeIf { isUsableForPackage(it, packageName, requireAttributionPackage) }
     }
 
     /**
@@ -41,11 +80,14 @@ object ProcessContextResolver {
      * ContentResolver. ContextImpl#createAppContext has an explicit op-package parameter and is the
      * framework's own path for constructing an app attribution source.
      */
-    private fun createAppContextWithAttribution(packageName: String): Context? = runCatching {
+    private fun createAppContextWithAttribution(packageName: String): Context? = attempt(
+        "create_attributed_context",
+        packageName,
+    ) {
         val activityThreadClass = Class.forName("android.app.ActivityThread")
         val activityThread = activityThreadClass.getDeclaredMethod("currentActivityThread").apply {
             isAccessible = true
-        }.invoke(null) ?: return null
+        }.invoke(null) ?: return@attempt null
         val compatibilityInfoClass = Class.forName("android.content.res.CompatibilityInfo")
         val compatibilityInfo = compatibilityInfoClass.getDeclaredField("DEFAULT_COMPATIBILITY_INFO").apply {
             isAccessible = true
@@ -62,8 +104,8 @@ object ProcessContextResolver {
             activityThread,
             packageName,
             compatibilityInfo,
-            Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY,
-        ) ?: return null
+            Context.CONTEXT_IGNORE_SECURITY,
+        ) ?: return@attempt null
         Class.forName("android.app.ContextImpl").getDeclaredMethod(
             "createAppContext",
             activityThreadClass,
@@ -72,22 +114,47 @@ object ProcessContextResolver {
         ).apply {
             isAccessible = true
         }.invoke(null, activityThread, loadedApk, packageName) as? Context
-    }.getOrNull()
+    }
 
-    private fun resolveCurrentApplication(): Context? = runCatching {
+    private fun isUsableForPackage(
+        context: Context,
+        packageName: String,
+        requireAttributionPackage: Boolean,
+    ): Boolean {
+        return context.packageName == packageName &&
+            (!requireAttributionPackage || context.opPackageName == packageName)
+    }
+
+    private fun resolveCurrentApplication(): Context? = attempt("current_application", "<current>") {
         val activityThreadClass = Class.forName("android.app.ActivityThread")
         val currentApplication = activityThreadClass.getDeclaredMethod("currentApplication")
         currentApplication.isAccessible = true
         currentApplication.invoke(null) as? Context
-    }.getOrNull()
+    }
 
-    private fun resolveSystemContext(): Context? = runCatching {
+    private fun resolveSystemContext(): Context? = attempt("system_context", "<current>") {
         val activityThreadClass = Class.forName("android.app.ActivityThread")
         val currentActivityThread = activityThreadClass.getDeclaredMethod("currentActivityThread")
         currentActivityThread.isAccessible = true
-        val thread = currentActivityThread.invoke(null) ?: return null
+        val thread = currentActivityThread.invoke(null) ?: return@attempt null
         val getSystemContext = activityThreadClass.getDeclaredMethod("getSystemContext")
         getSystemContext.isAccessible = true
         getSystemContext.invoke(thread) as? Context
-    }.getOrNull()
+    }
+
+    private fun <T> attempt(stage: String, packageName: String, block: () -> T): T? {
+        return try {
+            block()
+        } catch (error: Throwable) {
+            XLog.e(
+                message = "ProcessContextResolver failed: stage=%s package=%s error=%s message=%s",
+                stage,
+                packageName,
+                error.javaClass.name,
+                error.message ?: "<no-message>",
+                error,
+            )
+            null
+        }
+    }
 }

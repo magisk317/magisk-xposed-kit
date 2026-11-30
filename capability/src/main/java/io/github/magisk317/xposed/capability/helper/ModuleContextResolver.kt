@@ -12,15 +12,12 @@ object ModuleContextResolver {
     private var cached: Context? = null
 
     fun resolve(applicationId: String, fallback: Context? = null): Context? {
-        cached?.let { return it }
-        val base = ProcessContextResolver.resolve(fallback) ?: return null
-        val resolved = if (base.packageName == applicationId) {
-            base
-        } else {
-            runCatching {
-                base.createPackageContext(applicationId, Context.CONTEXT_IGNORE_SECURITY)
-            }.getOrNull()
-        }
+        cached?.takeIf { isUsable(it, applicationId) }?.let { return it }
+        val resolved = ProcessContextResolver.resolveForPackage(applicationId, fallback)
+            ?.takeIf { isUsable(it, applicationId) }
         return resolved?.also { cached = it }
     }
+
+    private fun isUsable(context: Context, applicationId: String): Boolean =
+        context.packageName == applicationId && context.opPackageName == applicationId
 }

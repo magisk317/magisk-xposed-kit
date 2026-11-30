@@ -12,5 +12,6 @@ dependencies {
     // the class it exercises.
     testImplementation(libs.libxposed.api)
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mockk)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

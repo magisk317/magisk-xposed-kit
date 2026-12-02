@@ -2,6 +2,7 @@ package io.github.magisk317.xposed.capability.helper
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import io.github.magisk317.xposed.logging.XLog
 
 /**
@@ -145,16 +146,26 @@ object ProcessContextResolver {
     private fun <T> attempt(stage: String, packageName: String, block: () -> T): T? {
         return try {
             block()
-        } catch (error: Throwable) {
-            XLog.e(
-                message = "ProcessContextResolver failed: stage=%s package=%s error=%s message=%s",
-                stage,
-                packageName,
-                error.javaClass.name,
-                error.message ?: "<no-message>",
-                error,
-            )
+        } catch (error: ReflectiveOperationException) {
+            logAttemptFailure(stage, packageName, error)
+            null
+        } catch (error: PackageManager.NameNotFoundException) {
+            logAttemptFailure(stage, packageName, error)
+            null
+        } catch (error: SecurityException) {
+            logAttemptFailure(stage, packageName, error)
             null
         }
+    }
+
+    private fun logAttemptFailure(stage: String, packageName: String, error: Exception) {
+        XLog.e(
+            message = "ProcessContextResolver failed: stage=%s package=%s error=%s message=%s",
+            stage,
+            packageName,
+            error.javaClass.name,
+            error.message ?: "<no-message>",
+            error,
+        )
     }
 }

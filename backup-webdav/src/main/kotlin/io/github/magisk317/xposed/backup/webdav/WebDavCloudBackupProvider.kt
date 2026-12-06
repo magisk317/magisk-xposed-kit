@@ -9,7 +9,7 @@ import io.github.magisk317.xposed.logging.XLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class WebDavCloudBackupProvider(
+open class WebDavCloudBackupProvider(
     private val context: Context,
     private val webDavBackupManager: WebDavBackupManager,
 ) : CloudBackupProvider {
@@ -41,7 +41,7 @@ class WebDavCloudBackupProvider(
         XLog.i("WebDAV auto backup setting changed: enabled=$enabled")
     }
 
-    override fun isAutoBackupEnabled(): Boolean {
+    override open fun isAutoBackupEnabled(): Boolean {
         return CloudBackupSettingsStore.isAutoBackupEnabled(context, BackupSource.WEBDAV)
     }
 

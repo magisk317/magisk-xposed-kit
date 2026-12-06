@@ -52,8 +52,6 @@ object DiagnosticArchive {
         onInfo: (String) -> Unit = {},
         onWarning: (String) -> Unit = {},
         onError: (String, Throwable?) -> Unit = { _, _ -> },
-        makeWorldReadable: Boolean = true,
-        worldReadableParentDepth: Int = 2,
     ): BundleResult {
         val policy = MagiskLogPolicy.current()
         if (!policy.allowsLogExport) {
@@ -110,9 +108,6 @@ object DiagnosticArchive {
             )
             val zipFile = File(exportDir, "$exportFilePrefix$timestamp.zip")
             zipDirectory(stagingDir, zipFile, onWarning)
-            if (makeWorldReadable) {
-                setFileWorldReadable(zipFile, parentDepth = worldReadableParentDepth)
-            }
             val summary = details.joinToString("; ")
             onInfo(
                 "buildLogBundle success: file=${zipFile.absolutePath} size=${zipFile.length()} details=$summary",
@@ -248,16 +243,6 @@ object DiagnosticArchive {
     fun deleteRecursively(target: File): Boolean {
         if (!target.exists()) return true
         return target.deleteRecursively() || !target.exists()
-    }
-
-    fun setFileWorldReadable(file: File, parentDepth: Int) {
-        if (!file.exists()) return
-        var current: File? = file
-        repeat(parentDepth + 1) {
-            current?.setReadable(true, false)
-            current?.setExecutable(true, false)
-            current = current?.parentFile
-        }
     }
 
     private fun buildIdentityJson(

@@ -39,7 +39,6 @@ class DiagnosticArchiveTest {
             exportFilePrefix = DiagnosticBundleNames.exportFilePrefix("smscode"),
             stagingDirPrefix = DiagnosticBundleNames.stagingDirPrefix("smscode"),
             collect = collect,
-            makeWorldReadable = false,
         )
     }
 
@@ -124,7 +123,6 @@ class DiagnosticArchiveTest {
             stagingDirPrefix = DiagnosticBundleNames.stagingDirPrefix("smscode"),
             deletePath = { false },
             collect = { _, _ -> collected = true },
-            makeWorldReadable = false,
         )
 
         assertFalse(collected)

@@ -18,25 +18,25 @@ open class WebDavCloudBackupProvider(
 
     override fun getBackupSource(): BackupSource = BackupSource.WEBDAV
 
-    override suspend fun uploadBackup(): Result<String> = withContext(Dispatchers.IO) {
+    override suspend open fun uploadBackup(): Result<String> = withContext(Dispatchers.IO) {
         webDavBackupManager.uploadBackup()
             .map { it.id }
             .logFailure("upload")
     }
 
-    override suspend fun listBackups(): Result<List<CloudBackupMeta>> = withContext(Dispatchers.IO) {
+    override suspend open fun listBackups(): Result<List<CloudBackupMeta>> = withContext(Dispatchers.IO) {
         webDavBackupManager.listBackups().logFailure("list")
     }
 
-    override suspend fun restoreFromBackup(backupId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend open fun restoreFromBackup(backupId: String): Result<Unit> = withContext(Dispatchers.IO) {
         webDavBackupManager.restoreFromBackup(backupId).logFailure("restore")
     }
 
-    override suspend fun deleteBackup(backupId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend open fun deleteBackup(backupId: String): Result<Unit> = withContext(Dispatchers.IO) {
         webDavBackupManager.deleteBackup(backupId).logFailure("delete")
     }
 
-    override suspend fun enableAutoBackup(enabled: Boolean) {
+    override suspend open fun enableAutoBackup(enabled: Boolean) {
         CloudBackupSettingsStore.setAutoBackup(context, BackupSource.WEBDAV, enabled)
         XLog.i("WebDAV auto backup setting changed: enabled=$enabled")
     }
@@ -45,11 +45,11 @@ open class WebDavCloudBackupProvider(
         return CloudBackupSettingsStore.isAutoBackupEnabled(context, BackupSource.WEBDAV)
     }
 
-    suspend fun testConnection(): Result<Unit> {
+    suspend open fun testConnection(): Result<Unit> {
         return webDavBackupManager.testConnection()
     }
 
-    fun updateConfig(config: WebDavConfig) {
+    open fun updateConfig(config: WebDavConfig) {
         webDavBackupManager.updateConfig(config)
     }
 

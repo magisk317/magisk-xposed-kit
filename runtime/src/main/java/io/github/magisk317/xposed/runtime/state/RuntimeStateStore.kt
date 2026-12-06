@@ -469,7 +469,7 @@ object RuntimeStateStore {
 
     private fun migrateLegacyStore(context: Context, target: File) {
         val legacy = runCatching {
-            File(context.getExternalFilesDir(null) ?: return, FILE_NAME)
+            File(context.filesDir, FILE_NAME)
         }.getOrNull() ?: return
         if (!legacy.isFile) return
         try {

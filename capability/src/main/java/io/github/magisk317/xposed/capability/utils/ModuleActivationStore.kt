@@ -62,7 +62,7 @@ object ModuleActivationStore {
 
     private fun readLegacyActivation(context: Context): Long {
         val file = runCatching {
-            File(context.getExternalFilesDir(null) ?: return 0L, FILE_NAME)
+            File(context.filesDir, FILE_NAME)
         }.getOrNull() ?: return 0L
         return runCatching {
             val text = file.readText().trim()

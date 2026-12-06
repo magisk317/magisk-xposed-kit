@@ -196,10 +196,6 @@ object PermissionGrantHelper36 {
             PERM_INJECT_EVENTS -> "system input is handled by the system_server injector hook"
             PERM_KILL_BACKGROUND_PROCESSES -> "provider self-kill path is used instead"
             PERM_WRITE_SMS -> "WRITE_SMS is an install/default-SMS permission, not runtime-grantable"
-            Manifest.permission.READ_EXTERNAL_STORAGE,
-            Manifest.permission.WRITE_EXTERNAL_STORAGE -> {
-                "legacy external storage permission is not runtime-grantable on Android 16"
-            }
             else -> null
         }
     }

@@ -22,6 +22,7 @@ kotlin {
     android {
         namespace = "io.github.magisk317.logging"
         compileSdk(project.magiskCompileSdk())
+        buildToolsVersion = libs.versions.buildTools.get()
         minSdk = libs.versions.minSdk.get().toInt()
         // The R8 rule that keeps Throwable class names readable in telemetry reasons ships
         // through the KMP target's consumer keep rules (AGP 9.5 exposes them under optimization).

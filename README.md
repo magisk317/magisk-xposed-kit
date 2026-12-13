@@ -13,6 +13,7 @@ Shared Xposed hook framework library for the magisk317 module ecosystem.
 - **LibXposedPreferenceSources** — read-only remote/local `SharedPreferences` adapters with explicit
   hit/missing/unavailable results and source attribution
 - **service submodule (optional)** — app-side libxposed service channel: bind state, scope requests, remote preference mirroring
+- **install submodule (optional)** — third-party-installer -> root -> platform-session APK install order, with the identity and `testOnly` consequences documented per strategy
 
 ## Usage
 
@@ -91,3 +92,57 @@ implementation(project(":magisk-xposed-kit:service"))
 Like the preference adapter, these wrappers are intentionally policy-free: which keys are mirrored,
 which group a key belongs to, which packages to offer, and when prompting the user is appropriate all
 stay in the parent repository.
+## Optional: the install submodule (`:magisk-xposed-kit:install`)
+
+Installing a downloaded APK from a normal app is where vendor skins and the platform itself get in the
+way, and the three ways through differ in what they cost the user:
+
+1. **Third-party installer** (InstallerX and friends, holding root or Shizuku) — the installer commits
+   the install under *its* identity, so the vendor install guard's per-source "frequent installs" check
+   never fires, and it passes `-t`, so `testOnly` debug builds install. No confirmation UI.
+2. **Root** — `pm install -r -t -d` as uid 0. Same absence of guard and confirmation, no foreign app
+   required.
+3. **Platform session** — the `PackageInstaller` session this app owns. The confirmation dialog and the
+   risk check are unavoidable here because the session's `sourcePackageName` is this app. It exists so
+   the feature degrades instead of hard-failing.
+
+- **ApkInstallCoordinator** — runs those three in that order and reports one of `Installed`,
+  `HandedOff`, `Failed`. `HandedOff` is a success: the third-party installer owns the install from
+  there and its result is invisible to this process, so the caller re-probes its own state on resume.
+  `canInstallWithoutSettings()` tells the UI whether the install can proceed without sending the user
+  into system settings.
+- **ThirdPartyInstaller** — discovers non-system installers that accept
+  `application/vnd.android.package-archive`, prefers the configured ones, stages the APK into the app's
+  cache and hands it over as a granted `content://` URI. Verified against InstallerX Revived, including
+  its `Intent.EXTRA_RETURN_RESULT` reply (`RESULT_OK` + `android.content.pm.extra.INSTALL_RESULT`, or
+  `RESULT_FIRST_USER` + the legacy failure code) for callers that can start it for result.
+- **RootApkInstaller** — libsu, deliberate flags only; it does not grant runtime permissions (`-g`).
+- **SessionApkInstaller** — best-effort `testOnly`/downgrade flags, since the session is the last
+  resort rather than the happy path.
+
+The host app must declare the handoff provider — this is the one manifest obligation:
+
+```xml
+<provider
+    android:name="androidx.core.content.FileProvider"
+    android:authorities="${applicationId}.fileprovider"
+    android:exported="false"
+    android:grantUriPermissions="true">
+    <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/filepaths" />
+</provider>
+```
+
+Like the other submodules, it is policy-free about *what* gets installed: the caller decides which APK,
+whether a root fallback is acceptable, and what to do with a handoff. Including it is explicit per
+repository:
+
+```kotlin
+include(":magisk-xposed-kit:install")
+project(":magisk-xposed-kit:install").projectDir = file("magisk-xposed-kit/install")
+```
+
+```kotlin
+implementation(project(":magisk-xposed-kit:install"))
+```

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -67,17 +68,33 @@ class SessionApkInstaller(private val context: Context) {
                             @Suppress("DEPRECATION")
                             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                             confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { ctx.startActivity(confirm) }
+                            try {
+                                if (confirm != null) {
+                                    ctx.startActivity(confirm)
+                                } else {
+                                    Log.w(TAG, "confirmation intent missing, cannot show installer UI")
+                                }
+                            } catch (error: RuntimeException) {
+                                Log.w(TAG, "failed to show install confirmation: ${error.message}")
+                            }
                         }
 
                         PackageInstaller.STATUS_SUCCESS -> {
-                            runCatching { ctx.unregisterReceiver(this) }
+                            try {
+                                ctx.unregisterReceiver(this)
+                            } catch (error: IllegalArgumentException) {
+                                Log.w(TAG, "receiver already unregistered: ${error.message}")
+                            }
                             if (cont.isActive) cont.resume(status to null)
                         }
 
                         else -> {
                             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                            runCatching { ctx.unregisterReceiver(this) }
+                            try {
+                                ctx.unregisterReceiver(this)
+                            } catch (error: IllegalArgumentException) {
+                                Log.w(TAG, "receiver already unregistered: ${error.message}")
+                            }
                             if (cont.isActive) cont.resume(status to message)
                         }
                     }
@@ -89,7 +106,13 @@ class SessionApkInstaller(private val context: Context) {
                 IntentFilter(ACTION_PREFIX + token),
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
-            cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+            cont.invokeOnCancellation {
+                try {
+                    context.unregisterReceiver(receiver)
+                } catch (error: IllegalArgumentException) {
+                    Log.w(TAG, "receiver already unregistered on cancel: ${error.message}")
+                }
+            }
 
             val callback = PendingIntent.getBroadcast(
                 context,
@@ -109,7 +132,11 @@ class SessionApkInstaller(private val context: Context) {
                     session.commit(callback.intentSender)
                 }
             }.onFailure { error ->
-                runCatching { installer.abandonSession(sessionId) }
+                try {
+                    installer.abandonSession(sessionId)
+                } catch (error: RuntimeException) {
+                    Log.w(TAG, "failed to abandon install session: ${error.message}")
+                }
                 if (cont.isActive) {
                     cont.resume(PackageInstaller.STATUS_FAILURE to (error.message ?: "commit failed"))
                 }
@@ -133,6 +160,7 @@ class SessionApkInstaller(private val context: Context) {
     }
 
     private companion object {
+        const val TAG = "XposedSessionInstall"
         const val ACTION_PREFIX = "io.github.magisk317.xposed.install.SESSION_RESULT."
         const val TIMEOUT_MS = 5 * 60 * 1000L
     }

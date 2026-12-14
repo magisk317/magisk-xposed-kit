@@ -62,7 +62,7 @@ class ThirdPartyInstaller(
         }
         return Target(
             packageName = chosen.activityInfo.packageName,
-            label = chosen.loadLabel(pm)?.toString() ?: chosen.activityInfo.packageName,
+            label = chosen.loadLabel(pm).toString(),
             activityName = chosen.activityInfo.name,
         )
     }

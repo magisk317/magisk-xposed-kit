@@ -68,14 +68,15 @@ class SessionApkInstaller(private val context: Context) {
                             @Suppress("DEPRECATION")
                             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                             confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            try {
-                                if (confirm != null) {
-                                    ctx.startActivity(confirm)
-                                } else {
-                                    Log.w(TAG, "confirmation intent missing, cannot show installer UI")
-                                }
-                            } catch (error: RuntimeException) {
-                                Log.w(TAG, "failed to show install confirmation: ${error.message}")
+                            val confirmation = confirm
+                            if (confirmation == null) {
+                                Log.w(TAG, "confirmation intent missing, cannot show installer UI")
+                            } else {
+                                // A hardened ROM can refuse the launch. Without the confirmation
+                                // screen the install times out below, which is the same outcome as
+                                // a throw here; keep the warning without a broad catch.
+                                runCatching { ctx.startActivity(confirmation) }
+                                    .onFailure { Log.w(TAG, "failed to show install confirmation: ${it.message}") }
                             }
                         }
 
@@ -132,11 +133,10 @@ class SessionApkInstaller(private val context: Context) {
                     session.commit(callback.intentSender)
                 }
             }.onFailure { error ->
-                try {
-                    installer.abandonSession(sessionId)
-                } catch (error: RuntimeException) {
-                    Log.w(TAG, "failed to abandon install session: ${error.message}")
-                }
+                // Some ROMs drop the session on their own; the commit already failed, so the
+                // abandon is best effort. Keep the warning without a broad catch.
+                runCatching { installer.abandonSession(sessionId) }
+                    .onFailure { Log.w(TAG, "failed to abandon install session: ${it.message}") }
                 if (cont.isActive) {
                     cont.resume(PackageInstaller.STATUS_FAILURE to (error.message ?: "commit failed"))
                 }

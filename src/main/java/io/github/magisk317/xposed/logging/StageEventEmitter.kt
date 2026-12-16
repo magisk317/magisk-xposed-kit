@@ -17,6 +17,7 @@ object StageEventEmitter {
         process: String = "hook",
         durationMs: Long = 0L,
         msgType: String? = null,
+        eventId: String? = null,
         eventIdPresent: Boolean = false,
         statusOk: Boolean = true,
         extra: Map<String, String> = emptyMap(),
@@ -30,6 +31,7 @@ object StageEventEmitter {
             "source" to source,
         )
         msgType?.let { attrs["msg_type"] = it }
+        eventId?.takeIf { it.isNotBlank() }?.let { attrs["event_id"] = it }
         if (eventIdPresent) {
             attrs["event_id_present"] = "true"
         }

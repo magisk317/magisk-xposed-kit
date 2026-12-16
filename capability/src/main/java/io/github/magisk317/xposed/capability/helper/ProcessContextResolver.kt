@@ -3,6 +3,7 @@ package io.github.magisk317.xposed.capability.helper
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import io.github.magisk317.xposed.logging.XLog
 
 /**
@@ -36,7 +37,7 @@ object ProcessContextResolver {
         val base = resolve(fallback) ?: return null
         if (packageName.isBlank() ||
             (base.packageName == packageName &&
-                (!requireAttributionPackage || base.opPackageName == packageName))
+                (!requireAttributionPackage || attributionPackage(base) == packageName))
         ) {
             return base
         }
@@ -117,13 +118,21 @@ object ProcessContextResolver {
         }.invoke(null, activityThread, loadedApk, packageName) as? Context
     }
 
+    /**
+     * The attribution package the platform reports for a context. The op-package accessor only
+     * exists on API 29 and above; on the API 28 floor the framework carries no narrower identity
+     * than the package name, so that is what the attribution comparison falls back to.
+     */
+    private fun attributionPackage(context: Context): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.opPackageName else context.packageName
+
     private fun isUsableForPackage(
         context: Context,
         packageName: String,
         requireAttributionPackage: Boolean,
     ): Boolean {
         return context.packageName == packageName &&
-            (!requireAttributionPackage || context.opPackageName == packageName)
+            (!requireAttributionPackage || attributionPackage(context) == packageName)
     }
 
     private fun resolveCurrentApplication(): Context? = attempt("current_application", "<current>") {

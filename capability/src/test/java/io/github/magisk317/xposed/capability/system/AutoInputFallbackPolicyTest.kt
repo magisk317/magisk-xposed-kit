@@ -1,6 +1,7 @@
 package io.github.magisk317.xposed.capability.system
 
 import io.github.magisk317.xposed.runtime.contract.autoinput.AutoInputFallbackPolicy
+import io.github.magisk317.xposed.runtime.contract.autoinput.AutoInputResultBroadcastContract
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -106,6 +107,163 @@ class AutoInputFallbackPolicyTest {
         assertEquals(null, SystemInputInjectorHook.normalizeIpcToken(""))
         assertEquals(null, SystemInputInjectorHook.normalizeIpcToken("   "))
         assertEquals(null, SystemInputInjectorHook.normalizeIpcToken(null))
+    }
+
+    @Test
+    fun shouldSkipSystemKeyInjection_refusesLauncherAndSystemShellWindows() {
+        assertTrue(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.miui.home",
+                homePackages = setOf("com.miui.home"),
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.google.android.apps.nexuslauncher",
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.android.systemui",
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "  com.third.party.Launcher  ",
+            ),
+        )
+    }
+
+    @Test
+    fun shouldSkipSystemKeyInjection_keepsInjectingIntoAppWindows() {
+        assertFalse(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.larus.nova",
+                homePackages = setOf("com.miui.home"),
+            ),
+        )
+        assertFalse(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "io.github.magisk317.xinyi.relay",
+            ),
+        )
+    }
+
+    @Test
+    fun shouldSkipSystemKeyInjection_staysFailOpenWhenFocusUnknown() {
+        assertFalse(AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(focusedPackage = null))
+        assertFalse(AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(focusedPackage = ""))
+        assertFalse(AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(focusedPackage = "   "))
+    }
+
+    @Test
+    fun isUnsafeAutoInputWindow_blocksEditableNodeHuntingOnShellWindows() {
+        assertTrue(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "com.miui.home",
+                homePackages = setOf("com.miui.home"),
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "app.lawnchair",
+                homePackages = setOf("app.lawnchair"),
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(windowPackage = "com.android.systemui"),
+        )
+        // An unidentified window is not a licence to search for editable nodes.
+        assertTrue(AutoInputFallbackPolicy.isUnsafeAutoInputWindow(windowPackage = "   "))
+    }
+
+    @Test
+    fun isUnsafeAutoInputWindow_allowsEditableNodeHuntingOnAppWindows() {
+        assertFalse(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "com.larus.nova",
+                homePackages = setOf("com.miui.home"),
+            ),
+        )
+        assertFalse(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "com.ss.android.ugc.aweme",
+            ),
+        )
+    }
+
+    @Test
+    fun isIntentionalSkipReason_classifiesOnlyDeliberateSkips() {
+        assertTrue(
+            AutoInputResultBroadcastContract.isIntentionalSkipReason(
+                AutoInputResultBroadcastContract.REASON_NO_INJECTABLE_WINDOW,
+            ),
+        )
+        assertFalse(AutoInputResultBroadcastContract.isIntentionalSkipReason("inject_failed"))
+        assertFalse(AutoInputResultBroadcastContract.isIntentionalSkipReason("enter_failed"))
+        assertFalse(AutoInputResultBroadcastContract.isIntentionalSkipReason(null))
+    }
+
+    @Test
+    fun intentionalSkipReason_keepsTheValueStoredByTheFailureQueries() {
+        // The reason lands in auto_input_event.fail_reason and old rows are never
+        // rewritten, so both products' countFailed queries exclude exactly this
+        // literal. Renaming it would silently start counting past refusals as
+        // failures, so the value and the derived SQL fragment are pinned here.
+        assertEquals("no_injectable_window", AutoInputResultBroadcastContract.REASON_NO_INJECTABLE_WINDOW)
+        assertEquals(
+            " AND (fail_reason IS NULL OR fail_reason <> 'no_injectable_window')",
+            AutoInputResultBroadcastContract.EXCLUDE_INTENTIONAL_REFUSALS_SQL,
+        )
+    }
+
+    @Test
+    fun shellIdentity_letsAppsWhoseNamesMerelyEndInHomeThrough() {
+        // A substring match on "home" used to refuse these: Mi Home and Home
+        // Assistant are ordinary input targets, and a refused window means the
+        // user has to type the code themselves.
+        assertFalse(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.xiaomi.smarthome",
+            ),
+        )
+        assertFalse(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "io.homeassistant.companion.android",
+            ),
+        )
+        assertFalse(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "com.xiaomi.smarthome",
+                homePackages = setOf("com.miui.home"),
+            ),
+        )
+        assertFalse(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "io.homeassistant.companion.android",
+            ),
+        )
+    }
+
+    @Test
+    fun shellIdentity_backsUpOemShellHelpersByNameWhenHomeQueryIsSilent() {
+        // The name backup still has to catch shells the CATEGORY_HOME query does
+        // not report, which is why it exists at all.
+        assertTrue(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.huawei.android.launcher",
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = "com.miui.home",
+            ),
+        )
+        assertTrue(
+            AutoInputFallbackPolicy.isUnsafeAutoInputWindow(
+                windowPackage = "com.hihonor.android.launcher",
+            ),
+        )
     }
 
     @Test

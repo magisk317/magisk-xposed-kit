@@ -75,6 +75,12 @@ class SystemInputInjectorHook : BaseHook() {
     @Volatile
     private var suppressionLogged = false
 
+    @Volatile
+    private var homePackages: Set<String> = emptySet()
+
+    @Volatile
+    private var homePackagesResolvedAt = 0L
+
     override fun hookInitZygote(): Boolean = true
 
     override fun initZygote() {
@@ -345,6 +351,15 @@ class SystemInputInjectorHook : BaseHook() {
                         }
                         is AutoInputBroadcastContract.ReceiverRequest.Accepted -> receiverRequest.request
                     }
+                    if (shouldSkipForFocusedWindow(context, request.code.length, request.attemptId)) {
+                        // Deliberately aborting the ordered broadcast here: the lower
+                        // priority accessibility fallback would be looking at the very
+                        // same launcher window, and while it cannot type keys it *can*
+                        // find the search field and set the code into it. Doing nothing
+                        // beats filling the desktop search box.
+                        abortBroadcast()
+                        return@withRoute
+                    }
                     val inputIntervalMs = request.inputIntervalMs
                     val safeInputIntervalMs = inputIntervalMs.coerceAtMost(MAX_SYNC_INPUT_INTERVAL_MS)
                     XLog.w(
@@ -443,6 +458,69 @@ class SystemInputInjectorHook : BaseHook() {
             XLog.w(message = "SystemInputInjectorHook suppressed: stage=%s", stage)
             suppressionLogged = true
         }
+    }
+
+    /**
+     * Refuses key injection while a launcher or the system shell owns input
+     * focus: injected digits there become that shell's own shortcut (MIUI's
+     * launcher opens global search) instead of landing in a code field. The
+     * decision is reported through the attempt result, so the module still
+     * records that it deliberately stayed out of the way.
+     */
+    private fun shouldSkipForFocusedWindow(
+        context: Context,
+        codeLength: Int,
+        attemptId: Long?,
+    ): Boolean {
+        val focus = FocusedWindowProbe.resolve()
+        if (!AutoInputFallbackPolicy.shouldSkipSystemKeyInjection(
+                focusedPackage = focus.packageName,
+                homePackages = homePackagesCached(context),
+            )
+        ) {
+            return false
+        }
+        val reason = AutoInputResultBroadcastContract.REASON_NO_INJECTABLE_WINDOW
+        XLog.w(
+            message = "SystemServer injection skipped: focused window is a launcher or system shell, focus=%s source=%s attemptId=%d",
+            focus.packageName ?: "<unknown>",
+            focus.source.name,
+            attemptId ?: -1L,
+        )
+        MagiskOtel.event(
+            name = "auto.input",
+            attributes = mapOf(
+                "result" to "skip",
+                "duration_ms" to "0",
+                "process" to "system",
+                "source" to "injector",
+                "stage" to "focus_gate",
+                "code_length" to codeLength.toString(),
+                "reason" to reason,
+                "focus_source" to focus.source.name,
+            ),
+            statusOk = true,
+        )
+        sendAutoInputResult(context, attemptId, success = false, reason = reason)
+        return true
+    }
+
+    /**
+     * The `CATEGORY_HOME` query answers per injection, so it is cached: the
+     * launcher changes about as often as the ROM does. An empty answer is never
+     * cached, and the name-based heuristic keeps working meanwhile.
+     */
+    private fun homePackagesCached(context: Context): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        homePackages
+            .takeIf { it.isNotEmpty() && now - homePackagesResolvedAt < HOME_PACKAGES_TTL_MS }
+            ?.let { return it }
+        val resolved = resolveHomePackages(context)
+        if (resolved.isNotEmpty()) {
+            homePackages = resolved
+            homePackagesResolvedAt = now
+        }
+        return resolved
     }
 
     private fun getInputHandler(): Handler {
@@ -683,6 +761,9 @@ class SystemInputInjectorHook : BaseHook() {
             inputManagerGlobal = null
             injectMethod = null
             injectMethodParamCount = 0
+            FocusedWindowProbe.onHotReloading()
+            homePackages = emptySet()
+            homePackagesResolvedAt = 0L
         }
     }
 
@@ -747,6 +828,7 @@ class SystemInputInjectorHook : BaseHook() {
         private const val MAX_REGISTER_ATTEMPTS = 10
         private const val MAX_SYNC_INPUT_INTERVAL_MS = 200L
         private const val RECEIVER_PRIORITY_SYSTEM_PRIMARY = 2000
+        private const val HOME_PACKAGES_TTL_MS = 600_000L
 
         @Suppress("unused")
         fun resolveActionAutoInput(): String =

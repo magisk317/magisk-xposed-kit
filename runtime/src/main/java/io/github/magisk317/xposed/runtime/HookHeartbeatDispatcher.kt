@@ -57,7 +57,7 @@ object HookHeartbeatDispatcher {
                     // heartbeat the provider saw, not from the write that queued it.
                     lastDispatchAtMs[key] = nowMs()
                     work()
-                } catch (error: Throwable) {
+                } catch (@Suppress("TooGenericExceptionCaught") ignored: Throwable) {
                     // A dropped heartbeat must never take the shared thread down.
                 } finally {
                     inFlight.remove(key)

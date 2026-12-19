@@ -19,14 +19,14 @@ include:
   # deleted its v1 tag on 2026-10-21 for that reason. Re-pointing this SHA is the
   # deliberate, reviewable way to take a toolkit change.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: a3ba83249ef7128bcd2d96dd0ccbd9c582d18e91
+    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: a3ba83249ef7128bcd2d96dd0ccbd9c582d18e91
+    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
     file: /.gitlab/ci/github-sync.yml
 
 variables:
-  MAGISK_CI_TOOLKIT_REF: "a3ba83249ef7128bcd2d96dd0ccbd9c582d18e91"
+  MAGISK_CI_TOOLKIT_REF: "f7b5d384a874ba6dbb211c2c2f3977bf695796f1"
 
 stages:
   - sync

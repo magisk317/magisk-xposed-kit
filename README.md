@@ -76,7 +76,7 @@ Two hard constraints:
    `kotlinx-coroutines-core`: the kit builds inside the parent's `settings.gradle.kts` and reads that
    catalog. `MiPushFramework`, `XposedSmsCode` and `xinyi-relay` already do.
 
-Including the submodule is explicit per repository, the same shape as `entitlement` and `keepalive`,
+Including the submodule is explicit per repository, the same shape as `keepalive`,
 so a project that does not list it is untouched:
 
 ```kotlin

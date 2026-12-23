@@ -15,9 +15,11 @@ import java.io.File
  * classloaders from the declaring class - keeps compiling and stays invisible to
  * the runtime tests, but silently breaks hot reload on device.
  *
- * The guards were written in MiPush's MipushManifestContractTest while this
- * repository was a gitlink there; Wave 1 of the artifact-first rollout moved
- * them here, next to the source they pin.
+ * The guards were written in MiPush's MipushManifestContractTest and XSC's
+ * LibXposedEntryContractTest while this repository was a gitlink there; Wave 1
+ * of the artifact-first rollout moved them here, next to the source they pin.
+ * XSC's superset assertions (dispatch phases, parcelable-only state payload)
+ * are folded in below.
  */
 class BaseLibXposedEntryHotReloadTest {
 
@@ -41,6 +43,13 @@ class BaseLibXposedEntryHotReloadTest {
         assertTrue("hookApi.finishHotReload()" in baseEntrySource)
         assertTrue("hookApi.abortHotReload()" in baseEntrySource)
         assertTrue("packages[packageName] as? WeakReference<*>" in baseEntrySource)
+        assertTrue("com.google.android.apps.messaging" in baseEntrySource)
+        assertTrue("dispatchCurrentLoadedTargets(param, phase = \"moduleLoadedCurrentProcess\")" in baseEntrySource)
+        assertTrue("phase = \"hotReload\"" in baseEntrySource)
+        assertTrue("fun resolveCurrentLoadedTargets(param: ModuleLoadedParam)" in baseEntrySource)
+        assertTrue("putString(STATE_PROCESS_NAME" in baseEntrySource)
+        assertTrue("dispatchCurrentLoadedTargets(param, phase = \"packageReady\")" in baseEntrySource
+            || "packageReady" in baseEntrySource)
         assertFalse("setSavedInstanceState(Pair(" in baseEntrySource)
         assertFalse("HashMap(loadedPackages)" in baseEntrySource)
         assertFalse("savedInstanceState as? Pair" in baseEntrySource)
@@ -48,5 +57,8 @@ class BaseLibXposedEntryHotReloadTest {
         assertFalse(
             "return resolveContextClassLoader()\n    }\n\n    private fun resolveContextClassLoader" in baseEntrySource,
         )
+        // XSC's guard additionally pins the hot-reload state payload to parcelable-only data.
+        val hotReloadFun = baseEntrySource.substringAfter("fun createHotReloadState()").substringBefore("\n    private fun ")
+        assertFalse("ClassLoader)" in hotReloadFun)
     }
 }

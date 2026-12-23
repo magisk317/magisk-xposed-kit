@@ -1,0 +1,46 @@
+# Kit-owned catalog. Values mirror the fleet-shared catalog so artifacts and
+# consumer builds resolve identical coordinates; the fleet distribution of
+# this file via build-logic retired with Wave 0, so each repository now owns
+# its own catalog and Renovate.
+[versions]
+compileSdk = "DEV"
+targetSdk = "38"
+minSdk = "28"
+javaBytecode = "27"
+buildTools = "38.0.0-rc2"
+agp = "9.6.0-rc01"
+kotlin = "2.5.20-Beta1"
+detekt = "2.0.0-alpha.8"
+coroutines = "1.11.0"
+kotlinx-serialization = "1.13.0"
+junit-jupiter = "6.2.0-M1"
+junit-platform = "6.2.0-M1"
+androidx-annotation = "1.11.0"
+androidx-core-ktx = "1.20.0"
+libsu = "6.0.0"
+libxposed-api = "102.0.0"
+libxposed-service = "102.0.0"
+mockk = "1.14.13"
+okhttp = "5.5.1"
+
+[libraries]
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core-ktx" }
+detekt-rules-ktlint = { module = "dev.detekt:detekt-rules-ktlint-wrapper", version.ref = "detekt" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+libsu-core = { module = "com.github.topjohnwu.libsu:core", version.ref = "libsu" }
+libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed-api" }
+libxposed-service = { module = "io.github.libxposed:service", version.ref = "libxposed-service" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+
+[plugins]
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

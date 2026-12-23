@@ -1,11 +1,14 @@
-plugins { id("magisk.android.library") }
+plugins {
+    id("magisk.android.library")
+    id("magisk.maven.publish")
+}
 
 android { namespace = "io.github.magisk317.xposed.capability" }
 
 dependencies {
-    api(project(":magisk-xposed-kit"))
-    api(project(":magisk-xposed-kit:logging"))
-    api(project(":magisk-xposed-kit:runtime"))
+    api(project(":"))
+    api(project(":logging"))
+    api(project(":runtime"))
     implementation(libs.androidx.core.ktx)
     // The capability module re-exports the kit's hook parameter types, so the libxposed api has to
     // be on the unit test classpath as well: without it the hook wrapper test cannot even load

@@ -1,4 +1,7 @@
-plugins { id("magisk.android.library") }
+plugins {
+    id("magisk.android.library")
+    id("magisk.maven.publish")
+}
 
 android {
     namespace = "io.github.magisk317.xposed.install"
@@ -9,8 +12,8 @@ android {
 }
 
 dependencies {
-    api(project(":magisk-xposed-kit"))
-    api(project(":magisk-xposed-kit:logging"))
+    api(project(":"))
+    api(project(":logging"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     // Root strategy: `pm install` as uid 0, the only path that neither shows a

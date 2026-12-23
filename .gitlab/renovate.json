@@ -1,0 +1,10 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Repository-local Renovate overrides for magisk-xposed-kit. compileSdk is the bare DEV codename resolved to a concrete preview platform by the CI template, not a version Renovate can bump; everything else follows the shared policy in gitlab>magisk3171/shared/magisk-ci-toolkit.",
+  "extends": [
+    "gitlab>magisk3171/shared/magisk-ci-toolkit"
+  ],
+  "ignoreDeps": [
+    "compileSdk"
+  ]
+}

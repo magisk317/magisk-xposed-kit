@@ -1,35 +1,121 @@
-# GitLab owns this repository: source, dependency automation and CI all run
-# here. GitHub keeps only a redundancy copy of the default branch and the tags,
-# produced by the shared mirror anchor in magisk-ci-toolkit. See that
-# repository's docs/hosting-cutover.md before changing anything about the
-# mirror.
+# GitLab owns this repository: source, dependency automation, builds and
+# publishing all run here. GitHub keeps only a redundancy copy of the default
+# branch and the tags, produced by the shared mirror anchor in
+# magisk-ci-toolkit. See that repository's docs/hosting-cutover.md before
+# changing anything about the mirror.
+#
+# Artifact-first Wave 1: the kit builds and publishes its artifacts here
+# (io.github.magisk317.kit in this project's package registry); consumers
+# depend on the artifacts instead of including these sources as a gitlink.
 workflow:
-  rules:
-    # Every pipeline other than a ref push would contain no jobs at all: the
-    # only job in this file is the mirror. Merge-request automerge does not gate
-    # on pipeline status (magisk-ci-toolkit ci/auto_merge_upstream_mr.sh), so
-    # suppressing MR pipelines here is not a merge blocker.
-    - if: '$CI_PIPELINE_SOURCE == "push"'
-    - when: never
+  auto_cancel:
+    on_new_commit: interruptible
 
 include:
-  # One exact toolkit SHA, the same for every include below. A moving tag would
-  # change what this repository runs without producing a commit here, so a pipeline
-  # could differ from its own history with no diff to explain it -- the toolkit
-  # deleted its v1 tag on 2026-10-21 for that reason. Re-pointing this SHA is the
-  # deliberate, reviewable way to take a toolkit change.
+  # One exact toolkit SHA, the same for every include below. A moving tag
+  # would change what this repository runs without producing a commit here.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    ref: 546290136a3094aa4fa8c3736025b6733c2776f1
+    file: /.gitlab/ci/android.yml
+  - project: magisk3171/shared/magisk-ci-toolkit
+    ref: 546290136a3094aa4fa8c3736025b6733c2776f1
+    file: /.gitlab/ci/renovate.yml
+  - project: magisk3171/shared/magisk-ci-toolkit
+    ref: 546290136a3094aa4fa8c3736025b6733c2776f1
+    file: /.gitlab/ci/cancel-mr-pipelines.yml
+  - project: magisk3171/shared/magisk-ci-toolkit
+    ref: 546290136a3094aa4fa8c3736025b6733c2776f1
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: f7b5d384a874ba6dbb211c2c2f3977bf695796f1
+    ref: 546290136a3094aa4fa8c3736025b6733c2776f1
     file: /.gitlab/ci/github-sync.yml
 
 variables:
-  MAGISK_CI_TOOLKIT_REF: "f7b5d384a874ba6dbb211c2c2f3977bf695796f1"
+  MAGISK_CI_TOOLKIT_REF: "546290136a3094aa4fa8c3736025b6733c2776f1"
+  MAGISK_CI_TOOLKIT_REPOSITORY: "https://gitlab.com/magisk3171/shared/magisk-ci-toolkit.git"
+  MAGISK_RENOVATE_REPOSITORY: "magisk3171/shared/magisk-xposed-kit"
+  MAGISK_CANCEL_OLDER_MR_PIPELINES: "true"
+  MAGISK_CANCEL_MERGED_MR_PIPELINES: "true"
+  GIT_DEPTH: "0"
+  # Android SDK staging for the shared android jobs: the DEV codename is
+  # resolved to the concrete preview platform package by the template, and
+  # build-tools track this repository's own catalog.
+  MAGISK_ANDROID_SDKMANAGER_CHANNEL: "3"
+  MAGISK_ANDROID_COMPILE_SDK: "DEV"
+  MAGISK_ANDROID_COMPILE_SDK_PACKAGE: "platforms;android-38.0-beta2"
+  MAGISK_ANDROID_SDK_PACKAGES: "platform-tools build-tools;38.0.0-rc2"
 
 stages:
+  - gradle-build
+  - catalog-bump
   - sync
+  - publish
+
+.magisk_kit_gradle_base:
+  extends: .magisk_android_base
+  # Shared ci-android pool (amd64 + arm64): the same JDK image the pool
+  # runners' SDK mounts are provisioned against (toolkit docker/ci/Dockerfile).
+  image: "registry.gitlab.com/magisk3171/shared/magisk-ci-toolkit/android-jdk:27_35"
+  tags:
+    - ci-android
+
+gradle:check:
+  extends: .magisk_kit_gradle_base
+  stage: gradle-build
+  needs: []
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: "$CI_COMMIT_BRANCH == 'main'"
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    # Unit tests (AGP test lifecycle + KMP jvmTest) and the detekt gate the
+    # consumers used to run over these sources while the kit was a gitlink.
+    - ./gradlew --no-daemon --console=plain test jvmTest detekt
+
+gradle:publish:dev:
+  extends: .magisk_kit_gradle_base
+  stage: publish
+  needs: ["gradle:check"]
+  variables:
+    # Bump the base when cutting the next release tag; dev versions sort
+    # below the release they precede (semver pre-release ordering).
+    MAGISK_PUBLISH_VERSION: "1.0.1-dev.${CI_PIPELINE_ID}"
+  rules:
+    - if: "$CI_COMMIT_BRANCH == 'main'"
+  script:
+    - ./gradlew --no-daemon --console=plain publish
+
+gradle:publish:release:
+  extends: .magisk_kit_gradle_base
+  stage: publish
+  needs: ["gradle:check"]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - export MAGISK_PUBLISH_VERSION="${CI_COMMIT_TAG#v}"
+    - ./gradlew --no-daemon --console=plain publish
+
+renovate:gitlab:
+  extends: .magisk_renovate_gitlab
+  interruptible: false
+  # Renovate is idempotent, so a rerun refreshes the same branches instead of
+  # opening duplicates; the serial loop aborts on the first transient error.
+  retry:
+    max: 2
+  stage: catalog-bump
+  tags:
+    - magisk-arm64-linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$DEPENDENCY_OWNER == "gitlab" && $CI_PIPELINE_SOURCE == "web"'
+    - if: '$DEPENDENCY_OWNER == "gitlab" && $CI_PIPELINE_SOURCE == "api"'
+    - when: never
+
+# Merges the merge requests Renovate opens into this repository, via the
+# protected toolkit controller (see ci/trusted_projects.sh allowlist).
+cancel:older:mr:pipelines:
+  extends: .magisk_cancel_older_mr_pipelines
+  stage: catalog-bump
 
 sync:github:
   extends: .magisk_github_sync

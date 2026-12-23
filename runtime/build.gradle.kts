@@ -1,10 +1,13 @@
-plugins { id("magisk.android.library") }
+plugins {
+    id("magisk.android.library")
+    id("magisk.maven.publish")
+}
 
 android { namespace = "io.github.magisk317.xposed.runtime" }
 
 dependencies {
-    api(project(":magisk-xposed-kit:logging"))
-    api(project(":magisk-xposed-kit:contract"))
+    api(project(":logging"))
+    api(project(":contract"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)

@@ -1,5 +1,6 @@
 plugins {
     id("magisk.android.library")
+    id("magisk.maven.publish")
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -8,7 +9,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":magisk-xposed-kit:logging"))
+    implementation(project(":logging"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
 }

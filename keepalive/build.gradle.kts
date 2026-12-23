@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
+    id("magisk.maven.publish")
 }
 
 // Shared keep-alive hook. The platform-neutral decisions (should a kill be
@@ -21,7 +22,7 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             // BaseHook / HookHelpers / the hook DSL live in the kit root module.
-            implementation(project(":magisk-xposed-kit"))
+            implementation(project(":"))
         }
 
         jvmTest.dependencies {

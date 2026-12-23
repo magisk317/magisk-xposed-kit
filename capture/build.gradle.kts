@@ -1,5 +1,6 @@
 plugins {
     id("magisk.android.library")
+    id("magisk.maven.publish")
 }
 
 android {
@@ -7,13 +8,8 @@ android {
 }
 
 dependencies {
-    val kitPathPrefix = if (project.path.startsWith(":magisk-xposed-kit:")) {
-        ":magisk-xposed-kit"
-    } else {
-        ""
-    }
-    implementation(project("$kitPathPrefix"))
-    api(project("$kitPathPrefix:runtime"))
+    implementation(project(":"))
+    api(project(":runtime"))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

@@ -1,5 +1,6 @@
 plugins {
     id("magisk.android.library")
+    id("magisk.maven.publish")
 }
 
 android {

@@ -1,5 +1,6 @@
 plugins {
     id("magisk.android.library")
+    id("magisk.maven.publish")
 }
 
 android {
@@ -16,7 +17,7 @@ dependencies {
     // The framework hook targets are recorded into the kit's runtime state store, so the service
     // module needs the runtime layer. The runtime module never depends on the service module, so
     // this stays a one-way edge.
-    api(project(":magisk-xposed-kit:runtime"))
+    api(project(":runtime"))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

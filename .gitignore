@@ -2,3 +2,7 @@
 build/
 local.properties
 AGENTS.md
+.kotlin/
+
+# Escape hatch: manual build-logic clone used by -PbuildLogicSource builds.
+build-logic/

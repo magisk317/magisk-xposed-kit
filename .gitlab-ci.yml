@@ -83,7 +83,12 @@ gradle:publish:dev:
   rules:
     - if: "$CI_COMMIT_BRANCH == 'main'"
   script:
-    - ./gradlew --no-daemon --console=plain publish
+    # The job-level SDK selection must reach Gradle explicitly: the toolkit
+    # anchor only routes the SDK channel through MAGISK_ANDROID_COMPILE_SDK,
+    # it never exports the Gradle property, so a bare ./gradlew publish would
+    # silently fall back to the catalog compileSdk (DEV) and look for
+    # platforms;android-DEV inside the channel the job asked for.
+    - ./gradlew --no-daemon --console=plain -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
 
 gradle:publish:release:
   extends: .magisk_kit_gradle_base
@@ -102,7 +107,7 @@ gradle:publish:release:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
   script:
     - export MAGISK_PUBLISH_VERSION="${CI_COMMIT_TAG#v}"
-    - ./gradlew --no-daemon --console=plain publish
+    - ./gradlew --no-daemon --console=plain -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
 
 renovate:gitlab:
   extends: .magisk_renovate_gitlab

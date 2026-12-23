@@ -89,6 +89,15 @@ gradle:publish:release:
   extends: .magisk_kit_gradle_base
   stage: publish
   needs: ["gradle:check"]
+  variables:
+    # Release artifacts must carry stable AAR metadata: AGP records the build
+    # SDK into every AAR, and a DEV-built artifact forces every consumer to
+    # compile against the preview too (checkAarMetadata) -- which poisons
+    # consumers that ship on a stable platform (the Play release leg). Tests
+    # and the dev line keep tracking the preview; only the published release
+    # line is pinned to the stable platform its consumers ship on.
+    MAGISK_ANDROID_COMPILE_SDK: "37.2"
+    MAGISK_ANDROID_COMPILE_SDK_PACKAGE: "platforms;android-37.2"
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
   script:

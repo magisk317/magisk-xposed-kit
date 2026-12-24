@@ -146,6 +146,12 @@ open class KeepAliveHook(
             val packageIndex = requireNotNull(resolved.target.packageIndex)
             val reasonIndex = requireNotNull(resolved.target.valueIndex)
             val subReasonIndex = requireNotNull(resolved.target.secondaryValueIndex)
+            // Boolean flag positions of the exact API 33 descriptor.
+            val callerWillRestartIndex = 4
+            val doitIndex = 6
+            val evenPersistentIndex = 7
+            val setRemovedIndex = 8
+            val uninstallingIndex = 9
             resolved.method.hook {
                 doBefore {
                     val packageName = args.getOrNull(packageIndex) as? String
@@ -162,11 +168,11 @@ open class KeepAliveHook(
                             packageName = packageName,
                             reason = reason,
                             subReason = subReason,
-                            callerWillRestart = args.getOrNull(4) as? Boolean,
-                            doit = args.getOrNull(6) as? Boolean,
-                            evenPersistent = args.getOrNull(7) as? Boolean,
-                            setRemoved = args.getOrNull(8) as? Boolean,
-                            uninstalling = args.getOrNull(9) as? Boolean,
+                            callerWillRestart = args.getOrNull(callerWillRestartIndex) as? Boolean,
+                            doit = args.getOrNull(doitIndex) as? Boolean,
+                            evenPersistent = args.getOrNull(evenPersistentIndex) as? Boolean,
+                            setRemoved = args.getOrNull(setRemovedIndex) as? Boolean,
+                            uninstalling = args.getOrNull(uninstallingIndex) as? Boolean,
                         )
                     ) {
                         result = false

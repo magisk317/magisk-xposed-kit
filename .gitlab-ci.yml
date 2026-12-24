@@ -70,7 +70,17 @@ gradle:check:
   script:
     # Unit tests (AGP test lifecycle + KMP jvmTest) and the detekt gate the
     # consumers used to run over these sources while the kit was a gitlink.
-    - ./gradlew --no-daemon --console=plain test jvmTest detekt
+    # The bare `detekt` task covers the AGP modules only: the KMP modules
+    # (:keepalive, :logging) expose per-source-set tasks that run only when
+    # listed, and --continue gives one complete failure picture per pipeline
+    # (same drift and fix shape as magisk-ui-kit's gradle:check).
+    - ./gradlew --no-daemon --console=plain --continue test jvmTest detekt
+        :keepalive:detektCommonMainSourceSet :keepalive:detektCommonTestSourceSet
+        :keepalive:detektJvmMainSourceSet :keepalive:detektJvmTestSourceSet
+        :keepalive:detektAndroidMainSourceSet
+        :logging:detektCommonMainSourceSet :logging:detektCommonTestSourceSet
+        :logging:detektJvmMainSourceSet :logging:detektJvmTestSourceSet
+        :logging:detektAndroidMainSourceSet
 
 gradle:publish:dev:
   extends: .magisk_kit_gradle_base

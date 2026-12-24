@@ -43,27 +43,36 @@ dependencies {
 // must carry the gate or the coverage silently disappears. Wiring matches
 // the HyperFusion/XposedSmsCode consumer configuration (same config file).
 val catalog = libs
-subprojects {
-    pluginManager.withPlugin("com.android.library") {
-        apply(plugin = "dev.detekt")
-        extensions.configure<DetektExtension> {
-            autoCorrect = true
-            parallel = true
-            buildUponDefaultConfig = false
-            config.setFrom(files("${rootProject.projectDir}/config/detekt/detekt.yml"))
-        }
-        dependencies {
-            "detektPlugins"(catalog.detekt.rules.ktlint)
-        }
-        // detekt derives --jvm-target only from a KotlinJvmCompile task it can
-        // see; AGP's built-in Kotlin exposes none, so pin the analysis target
-        // to the bytecode this project emits (detekt's bundled rules allow
-        // targets up to 28).
-        tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
-            jvmTarget.set(catalog.versions.javaBytecode.get())
-        }
-        tasks.withType<dev.detekt.gradle.DetektCreateBaselineTask>().configureEach {
-            jvmTarget.set(catalog.versions.javaBytecode.get())
-        }
+
+// The gate must reach every plugin family: the AGP modules take the plain
+// `detekt` task, the KMP modules (com.android.kotlin.multiplatform.library
+// is a different plugin id) expose per-source-set detekt tasks only when the
+// plugin is applied here, and the bare `detekt` invocation in CI silently
+// skips them otherwise (detekt-NO-SOURCE drift found 2026-12-24).
+fun Project.applyKitDetekt() {
+    apply(plugin = "dev.detekt")
+    extensions.configure<DetektExtension> {
+        autoCorrect = true
+        parallel = true
+        buildUponDefaultConfig = false
+        config.setFrom(files("${rootProject.projectDir}/config/detekt/detekt.yml"))
     }
+    dependencies {
+        "detektPlugins"(catalog.detekt.rules.ktlint)
+    }
+    // detekt derives --jvm-target only from a KotlinJvmCompile task it can
+    // see; AGP's built-in Kotlin exposes none, so pin the analysis target
+    // to the bytecode this project emits (detekt's bundled rules allow
+    // targets up to 28).
+    tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
+        jvmTarget.set(catalog.versions.javaBytecode.get())
+    }
+    tasks.withType<dev.detekt.gradle.DetektCreateBaselineTask>().configureEach {
+    jvmTarget.set(catalog.versions.javaBytecode.get())
+    }
+}
+subprojects {
+    pluginManager.withPlugin("com.android.library") { applyKitDetekt() }
+    pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") { applyKitDetekt() }
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { applyKitDetekt() }
 }

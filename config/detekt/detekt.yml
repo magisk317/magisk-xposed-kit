@@ -5,7 +5,10 @@ naming:
   FunctionNaming:
     active: true
     functionPattern: '[a-zA-Z][a-zA-Z0-9]*'
-    excludes: ['**/test/**', '**/androidTest/**']
+    # KMP source-set dirs (commonTest/jvmTest) join the AGP-era test dirs:
+    # the standalone build analyses KMP tasks too, and test code stays out
+    # of the naming rules either way.
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**']
   VariableNaming:
     active: true
     variablePattern: '(_)?[a-z][A-Za-z0-9]*'
@@ -16,7 +19,7 @@ naming:
 style:
   MagicNumber:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/*.kts']
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/*.kts']
     ignoreNumbers:
       - '-1'
       - '0'

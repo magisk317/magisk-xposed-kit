@@ -35,7 +35,6 @@ import io.github.magisk317.xposed.runNonFatalCatching
 import io.github.magisk317.xposed.runNonFatalOrNull
 import java.lang.reflect.Method
 import java.util.Locale
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Caller-identity and package-query probes for the auto-input broadcast

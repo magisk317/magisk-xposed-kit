@@ -37,7 +37,6 @@ import io.github.magisk317.xposed.runNonFatalCatching
 import io.github.magisk317.xposed.runNonFatalOrNull
 import java.lang.reflect.Method
 import java.util.Locale
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 class SystemInputInjectorHook : BaseHook() {
     @Volatile
@@ -351,7 +350,7 @@ class SystemInputInjectorHook : BaseHook() {
                         }
                         is AutoInputBroadcastContract.ReceiverRequest.Accepted -> receiverRequest.request
                     }
-                    if (shouldSkipForFocusedWindow(context, request.code.length, request.attemptId)) {
+                    if (shouldSkipForFocusedWindow(context, request.attemptId)) {
                         // Deliberately aborting the ordered broadcast here: the lower
                         // priority accessibility fallback would be looking at the very
                         // same launcher window, and while it cannot type keys it *can*
@@ -469,7 +468,6 @@ class SystemInputInjectorHook : BaseHook() {
      */
     private fun shouldSkipForFocusedWindow(
         context: Context,
-        codeLength: Int,
         attemptId: Long?,
     ): Boolean {
         val focus = FocusedWindowProbe.resolve()
@@ -486,20 +484,6 @@ class SystemInputInjectorHook : BaseHook() {
             focus.packageName ?: "<unknown>",
             focus.source.name,
             attemptId ?: -1L,
-        )
-        MagiskOtel.event(
-            name = "auto.input",
-            attributes = mapOf(
-                "result" to "skip",
-                "duration_ms" to "0",
-                "process" to "system",
-                "source" to "injector",
-                "stage" to "focus_gate",
-                "code_length" to codeLength.toString(),
-                "reason" to reason,
-                "focus_source" to focus.source.name,
-            ),
-            statusOk = true,
         )
         sendAutoInputResult(context, attemptId, success = false, reason = reason)
         return true
@@ -675,22 +659,7 @@ class SystemInputInjectorHook : BaseHook() {
         autoEnter: Boolean = false,
         inputIntervalMs: Long = 0L,
     ): InjectResult {
-        val startedAt = System.nanoTime()
-        fun emit(result: String, statusOk: Boolean = true, reason: String? = null) {
-            val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-            val attrs = mutableMapOf(
-                "result" to result,
-                "duration_ms" to durationMs.toString(),
-                "process" to "system",
-                "source" to "injector",
-                "code_length" to text.length.toString(),
-            )
-            if (reason != null) attrs["reason"] = reason
-            MagiskOtel.event(name = "auto.input", attributes = attrs, statusOk = statusOk)
-        }
-
         val managerPair = getInputManagerGlobal() ?: run {
-            emit(result = "error", statusOk = false, reason = "manager_unresolved")
             return InjectResult(false, "manager_unresolved")
         }
         val (manager, method) = managerPair
@@ -731,11 +700,6 @@ class SystemInputInjectorHook : BaseHook() {
                 success = false
             }
         }
-        emit(
-            result = if (success) "ok" else "error",
-            statusOk = success,
-            reason = failReason ?: if (success) (if (autoEnter) "auto_enter" else "typed") else "inject_failed",
-        )
         return InjectResult(success, failReason)
     }
 

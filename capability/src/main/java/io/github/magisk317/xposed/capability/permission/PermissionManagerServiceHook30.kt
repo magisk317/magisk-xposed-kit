@@ -11,7 +11,6 @@ import io.github.magisk317.xposed.HookEnv
 import io.github.magisk317.xposed.HookHelpers
 import java.lang.reflect.Method
 import io.github.magisk317.xposed.MethodHookParam
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Since Android 11(API 30)<br/>
@@ -22,90 +21,17 @@ class PermissionManagerServiceHook30(classLoader: ClassLoader) : BaseSubHook(cla
     @RequiresApi(30)
     override fun startHook() {
         try {
-            if (hookGrantPermissions()) {
-                MagiskOtel.event(
-                    name = "hook.load",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to "0",
-                        "process" to "system_server",
-                        "stage" to "permission_grant",
-                        "reason" to "installed",
-                        "source" to "PermissionManagerServiceHook30",
-                    ),
-                    statusOk = true,
-                )
-            }
+            hookGrantPermissions()
         } catch (e: ReflectiveOperationException) {
             XLog.e("Failed to hook PermissionManagerService", e)
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "permission_grant",
-                    "reason" to e.javaClass.simpleName,
-                    "source" to "PermissionManagerServiceHook30",
-                ),
-                statusOk = false,
-            )
         } catch (e: IllegalArgumentException) {
             XLog.e("Failed to hook PermissionManagerService", e)
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "permission_grant",
-                    "reason" to e.javaClass.simpleName,
-                    "source" to "PermissionManagerServiceHook30",
-                ),
-                statusOk = false,
-            )
         } catch (e: IllegalStateException) {
             XLog.e("Failed to hook PermissionManagerService", e)
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "permission_grant",
-                    "reason" to e.javaClass.simpleName,
-                    "source" to "PermissionManagerServiceHook30",
-                ),
-                statusOk = false,
-            )
         } catch (e: SecurityException) {
             XLog.e("Failed to hook PermissionManagerService", e)
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "permission_grant",
-                    "reason" to e.javaClass.simpleName,
-                    "source" to "PermissionManagerServiceHook30",
-                ),
-                statusOk = false,
-            )
         } catch (e: UnsupportedOperationException) {
             XLog.e("Failed to hook PermissionManagerService", e)
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "error",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "permission_grant",
-                    "reason" to e.javaClass.simpleName,
-                    "source" to "PermissionManagerServiceHook30",
-                ),
-                statusOk = false,
-            )
         }
     }
 
@@ -114,18 +40,6 @@ class PermissionManagerServiceHook30(classLoader: ClassLoader) : BaseSubHook(cla
         val method = findTargetMethod()
         if (method == null) {
             XLog.e("Cannot find the method to grant relevant permission")
-            MagiskOtel.event(
-                name = "hook.load",
-                attributes = mapOf(
-                    "result" to "skip",
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to "permission_grant",
-                    "reason" to "no_target",
-                    "source" to "PermissionManagerServiceHook30",
-                ),
-                statusOk = true,
-            )
             return false
         }
         HookEnv.api.hookMethod(

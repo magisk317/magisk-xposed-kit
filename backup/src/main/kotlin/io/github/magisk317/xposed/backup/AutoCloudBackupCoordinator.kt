@@ -1,7 +1,6 @@
 package io.github.magisk317.xposed.backup
 
 import android.content.Context
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.xposed.logging.XLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,12 +26,10 @@ class AutoCloudBackupCoordinator(
     }
 
     private suspend fun runBackup(reason: String) {
-        val startedAt = System.nanoTime()
         mutex.withLock {
             val settings = CloudBackupSettingsStore.getSettings(context)
             if (!settings.autoBackupEnabled) {
                 XLog.i(message = "Auto cloud backup skipped: disabled reason=%s", reason)
-                emitBackup(startedAt, result = "skip", reason = "disabled", source = reason)
                 return
             }
 
@@ -43,7 +40,6 @@ class AutoCloudBackupCoordinator(
                         settings.autoBackupSource.name,
                         reason,
                     )
-                    emitBackup(startedAt, result = "skip", reason = resolution.reason, source = reason)
                     return
                 }
                 is CloudBackupProviderResolution.Ready -> resolution.provider
@@ -54,13 +50,6 @@ class AutoCloudBackupCoordinator(
                     message = "Auto cloud backup skipped: provider unavailable source=%s reason=%s",
                     settings.autoBackupSource.name,
                     reason,
-                )
-                emitBackup(
-                    startedAt,
-                    result = "skip",
-                    reason = "provider_unavailable",
-                    source = reason,
-                    backupSource = settings.autoBackupSource.name,
                 )
                 return
             }
@@ -79,13 +68,6 @@ class AutoCloudBackupCoordinator(
                         reason,
                         backupId,
                     )
-                    emitBackup(
-                        startedAt,
-                        result = "ok",
-                        reason = "uploaded",
-                        source = reason,
-                        backupSource = settings.autoBackupSource.name,
-                    )
                 },
                 onFailure = { error ->
                     XLog.e(
@@ -94,45 +76,9 @@ class AutoCloudBackupCoordinator(
                         reason,
                         error.message ?: error.javaClass.simpleName,
                     )
-                    emitBackup(
-                        startedAt,
-                        result = "error",
-                        reason = "upload_failed",
-                        source = reason,
-                        backupSource = settings.autoBackupSource.name,
-                        statusOk = false,
-                        errorClass = error.javaClass.simpleName,
-                    )
                 },
             )
         }
-    }
-
-    private fun emitBackup(
-        startedAt: Long,
-        result: String,
-        reason: String,
-        source: String,
-        backupSource: String? = null,
-        statusOk: Boolean = true,
-        errorClass: String? = null,
-    ) {
-        val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-        val attrs = mutableMapOf(
-            "result" to result,
-            "duration_ms" to durationMs.toString(),
-            "process" to "app",
-            "stage" to "auto_cloud",
-            "reason" to reason,
-            "source" to source,
-        )
-        if (!backupSource.isNullOrBlank()) {
-            attrs["backup_source"] = backupSource
-        }
-        if (!errorClass.isNullOrBlank()) {
-            attrs["error_class"] = errorClass
-        }
-        MagiskOtel.event(name = "prefs.backup", attributes = attrs, statusOk = statusOk)
     }
 
     private companion object {

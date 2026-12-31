@@ -95,7 +95,7 @@ object XLog {
     /**
      * Structured entry carrying field metadata: the message plus a flat
      * string map travel on one [LogEvent] for sinks that render fields
-     * (JSONL captures, telemetry). Named arguments only — the vararg
+     * (JSONL captures, routed deliveries). Named arguments only — the vararg
      * formatting overloads below do not compose with a metadata map.
      */
     @JvmStatic

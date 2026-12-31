@@ -2,7 +2,6 @@ package io.github.magisk317.xposed.capability.runtime
 
 import android.util.Log
 import io.github.magisk317.xposed.logging.MagiskLogPolicy
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 interface CoreRuntimeAccess {
     val logTag: String
@@ -36,16 +35,6 @@ object CoreRuntime {
                 )
             } else null,
             printEnabled = logPolicy.loggingEnabled,
-        )
-        MagiskOtel.event(
-            name = "hook.load",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "hook",
-                "application_id_present" to access.applicationId.isNotBlank().toString(),
-            ),
-            statusOk = true,
         )
     }
 

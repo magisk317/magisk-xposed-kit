@@ -5,7 +5,6 @@ import io.github.magisk317.xposed.runtime.contract.logging.LogRoute
 import io.github.magisk317.xposed.BaseHook
 import io.github.magisk317.xposed.LoadParam
 import io.github.magisk317.xposed.logging.XLog
-import io.github.magisk317.xposed.logging.MagiskOtel
 
 /**
  * Hook com.android.server.pm.PackageManagerService to grant permissions.
@@ -24,15 +23,6 @@ class PermissionGranterHook : BaseHook() {
             (ANDROID_PACKAGE == lpparam.processName || SYSTEM_SERVER_PROCESS == lpparam.processName)
         ) {
             val classLoader = lpparam.classLoader
-            val hookImpl = when {
-                Build.VERSION.SDK_INT >= ANDROID_16 -> "pms36"
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> "pms34"
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> "pms33"
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "pms31"
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> "pms30"
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> "pms"
-                else -> "package_manager"
-            }
             runCatching {
                 when {
                     Build.VERSION.SDK_INT >= ANDROID_16 -> { // Android 16+
@@ -63,35 +53,7 @@ class PermissionGranterHook : BaseHook() {
                         PackageManagerServiceHook(classLoader).startHook()
                     }
                 }
-            }.onSuccess {
-                MagiskOtel.event(
-                    name = "hook.load",
-                    attributes = mapOf(
-                        "result" to "ok",
-                        "duration_ms" to "0",
-                        "process" to "system_server",
-                        "stage" to "permission_grant",
-                        "reason" to "installed",
-                        "source" to hookImpl,
-                        "abi" to Build.VERSION.SDK_INT.toString(),
-                    ),
-                    statusOk = true,
-                )
             }.onFailure { error ->
-                MagiskOtel.event(
-                    name = "hook.load",
-                    attributes = mapOf(
-                        "result" to "error",
-                        "duration_ms" to "0",
-                        "process" to "system_server",
-                        "stage" to "permission_grant",
-                        "reason" to "install_failed",
-                        "source" to hookImpl,
-                        "error_class" to error.javaClass.simpleName,
-                        "abi" to Build.VERSION.SDK_INT.toString(),
-                    ),
-                    statusOk = false,
-                )
                 throw error
             }
         }

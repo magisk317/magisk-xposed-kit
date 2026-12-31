@@ -9,7 +9,6 @@ import io.github.magisk317.xposed.runtime.HookHostCapabilities
 import io.github.magisk317.xposed.LoadParam
 import io.github.magisk317.xposed.MethodHook
 import io.github.magisk317.xposed.MethodHookParam
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.xposed.logging.XLog
 import io.github.magisk317.xposed.runNonFatalCatching
 import io.github.magisk317.xposed.runNonFatalOrNull
@@ -17,9 +16,9 @@ import io.github.magisk317.xposed.runtime.contract.logging.LogRoute
 
 /**
  * Hooks the system notification queue and hands every usable notification to the
- * product. The hook owns plumbing only: method binding, argument extraction,
- * blank/invalid filtering and the shared observability events. Routing, policy
- * exemptions and delivery belong to the [onNotificationCaptured] implementation.
+ * product. The hook owns plumbing only: method binding, argument extraction and
+ * blank/invalid filtering. Routing, policy exemptions and delivery belong to the
+ * [onNotificationCaptured] implementation.
  */
 abstract class NotificationCaptureHook(
     private val capabilities: HookHostCapabilities?,
@@ -29,7 +28,6 @@ abstract class NotificationCaptureHook(
     protected abstract fun onNotificationCaptured(
         capture: CapturedNotification,
         systemContext: Context,
-        emit: NotificationCaptureEmit,
     )
 
     /** Product hook for diagnostics on blank notifications; the capture is dropped either way. */
@@ -112,9 +110,6 @@ abstract class NotificationCaptureHook(
     }
 
     private fun handleEnqueueNotificationInternal(param: MethodHookParam) {
-        val startedAt = System.nanoTime()
-        val emit = NotificationCaptureEmit(startedAt)
-
         var pkg: String? = null
         var notification: Notification? = null
 
@@ -132,7 +127,6 @@ abstract class NotificationCaptureHook(
                 pkg ?: "<null>",
                 notification != null,
             )
-            emit.skip(reason = "invalid_args", targetPackage = pkg)
             return
         }
 
@@ -142,7 +136,6 @@ abstract class NotificationCaptureHook(
 
         if (systemContext == null) {
             XLog.w(TAG + ": failed to get Context")
-            emit.skip(reason = "no_context", targetPackage = pkg)
             return
         }
 
@@ -150,10 +143,9 @@ abstract class NotificationCaptureHook(
         if (capture.isBlankContent) {
             onBlankContent(capture, notification)
             XLog.d(TAG + ": skip blank content. pkg=$pkg")
-            emit.skip(reason = "blank_content", targetPackage = pkg)
             return
         }
-        onNotificationCaptured(capture, systemContext, emit)
+        onNotificationCaptured(capture, systemContext)
     }
 
     companion object {
@@ -162,39 +154,3 @@ abstract class NotificationCaptureHook(
     }
 }
 
-/** Shared observability emitter for one intercepted notification. */
-class NotificationCaptureEmit internal constructor(
-    private val startedAt: Long,
-) {
-    fun skip(reason: String, targetPackage: String?, msgType: String? = null) {
-        emit(result = "skip", reason = reason, targetPackage = targetPackage, msgType = msgType)
-    }
-
-    fun forwarded(targetPackage: String, msgType: String) {
-        emit(result = "ok", reason = "forwarded", targetPackage = targetPackage, msgType = msgType)
-    }
-
-    private fun emit(
-        result: String,
-        reason: String,
-        targetPackage: String?,
-        msgType: String?,
-    ) {
-        val durationMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0L)
-        val attrs = mutableMapOf(
-            "result" to result,
-            "duration_ms" to durationMs.toString(),
-            "process" to "system",
-            "source" to SOURCE,
-        )
-        if (reason.isNotBlank()) attrs["reason"] = reason
-        if (!msgType.isNullOrBlank()) attrs["msg_type"] = msgType
-        if (!targetPackage.isNullOrBlank()) attrs["target_package"] = targetPackage
-        MagiskOtel.event(name = EVENT_NAME, attributes = attrs, statusOk = true)
-    }
-
-    companion object {
-        internal const val SOURCE = "nms_hook"
-        internal const val EVENT_NAME = "notify.intercept"
-    }
-}

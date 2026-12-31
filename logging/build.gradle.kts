@@ -10,9 +10,8 @@ plugins {
 // writes through -- previously that code could only be reached from androidMain, which
 // forced KMP consumers to keep two logging shapes.
 //
-// Only two things are genuinely platform-specific:
-//   - where a line is printed (logcat versus stdout/stderr): expect/actual in PlatformLog;
-//   - how the anonymous installation identity is persisted (SharedPreferences): androidMain.
+// Only one thing is genuinely platform-specific:
+//   - where a line is printed (logcat versus stdout/stderr): expect/actual in PlatformLog.
 //
 // `jvmSharedMain` is an intermediate source set that both leaves include. It holds the
 // JVM-family code (java.time, printf formatting, ThreadLocal, java.io, @JvmStatic) that is
@@ -25,7 +24,7 @@ kotlin {
         compileSdk(project.magiskCompileSdk())
         buildToolsVersion = libs.versions.buildTools.get()
         minSdk = libs.versions.minSdk.get().toInt()
-        // The R8 rule that keeps Throwable class names readable in telemetry reasons ships
+        // The R8 rule that keeps Throwable class names readable in crash logs ships
         // through the KMP target's consumer keep rules (AGP 9.5 exposes them under optimization).
         optimization {
             consumerKeepRules.publish = true

@@ -16,8 +16,6 @@ class KeepAliveConfig(
     val flagsProvider: KeepAliveFlagsProvider,
     /** Capabilities to install; defaults to all of them. */
     val capabilities: Set<KeepAliveCapability> = KeepAliveCapability.entries.toSet(),
-    /** Optional telemetry receiver for keep-alive decisions. */
-    val eventSink: KeepAliveEventSink? = null,
     /** Package names that host system_server. */
     val systemPackages: Set<String> = setOf("android"),
     /** Process names that host system_server. */
@@ -297,28 +295,28 @@ open class KeepAliveHook(
         }
     }
 
+    /**
+     * Records one keep-alive decision on the plain XLog channel. The vocabulary
+     * (stage/result/reason/target package) is the same the reporting sink used to
+     * carry, so decisions stay diagnosable from the local log bundle; repeated
+     * decisions for the same stage are rate-limited like every other line here.
+     */
     private fun emit(
         stage: String,
         result: String,
         reason: String,
         extra: Map<String, String> = emptyMap(),
     ) {
-        val sink = config.eventSink ?: return
-        runCatching {
-            sink.event(
-                EVENT_NAME,
-                mapOf(
-                    "result" to result,
-                    "duration_ms" to "0",
-                    "process" to "system_server",
-                    "stage" to stage,
-                    "reason" to reason,
-                    "target_package" to config.targetPackage,
-                ) + extra,
-            )
-        }.onFailure {
-            // The sink is the reporting channel itself: a failing event must not recurse into the hook.
-        }
+        val details = (
+            mapOf(
+                "stage" to stage,
+                "result" to result,
+                "reason" to reason,
+                "process" to "system_server",
+                "target_package" to config.targetPackage,
+            ) + extra
+            ).entries.joinToString(" ") { (key, value) -> "$key=$value" }
+        logRateLimited("keepalive_decision_$stage", "keep-alive decision $details")
     }
 
     private fun logRateLimited(key: String, message: String) {
@@ -331,7 +329,6 @@ open class KeepAliveHook(
 
     private companion object {
         const val LOG_INTERVAL_MS = 60_000L
-        const val EVENT_NAME = "push.keepalive"
     }
 }
 

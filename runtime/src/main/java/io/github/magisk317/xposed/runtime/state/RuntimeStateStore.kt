@@ -2,7 +2,6 @@ package io.github.magisk317.xposed.runtime.state
 
 
 import android.content.Context
-import io.github.magisk317.xposed.logging.MagiskOtel
 import android.os.SystemClock
 import io.github.magisk317.xposed.logging.XLog
 import java.io.File
@@ -96,18 +95,6 @@ object RuntimeStateStore {
                 publishStatusLocked(context, it)
             }
         }
-        MagiskOtel.event(
-            name = "hook.service",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "app",
-                "stage" to "service_bind",
-                "reason" to "bound",
-                "source" to frameworkName.ifBlank { "unknown" },
-            ),
-            statusOk = true,
-        )
         logSnapshotIfVerbose(
             context = context,
             verboseLogging = verboseLogging,
@@ -131,17 +118,6 @@ object RuntimeStateStore {
                 publishStatusLocked(context, it)
             }
         }
-        MagiskOtel.event(
-            name = "hook.service",
-            attributes = mapOf(
-                "result" to "error",
-                "duration_ms" to "0",
-                "process" to "app",
-                "stage" to "service_died",
-                "reason" to "died",
-            ),
-            statusOk = false,
-        )
         logSnapshotIfVerbose(
             context = context,
             verboseLogging = verboseLogging,

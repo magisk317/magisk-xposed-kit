@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import io.github.magisk317.xposed.runtime.contract.autoinput.AutoInputBroadcastContract
-import io.github.magisk317.xposed.logging.MagiskOtel
 import io.github.magisk317.xposed.logging.XLog
 
 object AutoInputBroadcastHelper {
@@ -40,18 +39,6 @@ object AutoInputBroadcastHelper {
             text.length,
             autoEnter,
             inputIntervalMs,
-        )
-        MagiskOtel.event(
-            name = "auto.input",
-            attributes = mapOf(
-                "result" to "ok",
-                "duration_ms" to "0",
-                "process" to "hook",
-                "stage" to "broadcast",
-                "code_length" to text.length.toString(),
-                "strategy" to if (autoEnter) "broadcast_auto_enter" else "broadcast",
-            ),
-            statusOk = true,
         )
     }
 

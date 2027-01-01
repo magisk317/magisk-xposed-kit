@@ -15,23 +15,23 @@ include:
   # One exact toolkit SHA, the same for every include below. A moving tag
   # would change what this repository runs without producing a commit here.
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
+    ref: 4e36dd6e6e9bd9048703d6819be2725d35fa53df
     file: /.gitlab/ci/android.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
+    ref: 4e36dd6e6e9bd9048703d6819be2725d35fa53df
     file: /.gitlab/ci/renovate.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
+    ref: 4e36dd6e6e9bd9048703d6819be2725d35fa53df
     file: /.gitlab/ci/cancel-mr-pipelines.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
+    ref: 4e36dd6e6e9bd9048703d6819be2725d35fa53df
     file: /.gitlab/ci/utility.yml
   - project: magisk3171/shared/magisk-ci-toolkit
-    ref: 697570d5f029aa543beba67f032a740b41a0ed6c
+    ref: 4e36dd6e6e9bd9048703d6819be2725d35fa53df
     file: /.gitlab/ci/github-sync.yml
 
 variables:
-  MAGISK_CI_TOOLKIT_REF: "697570d5f029aa543beba67f032a740b41a0ed6c"
+  MAGISK_CI_TOOLKIT_REF: "4e36dd6e6e9bd9048703d6819be2725d35fa53df"
   MAGISK_CI_TOOLKIT_REPOSITORY: "https://gitlab.com/magisk3171/shared/magisk-ci-toolkit.git"
   MAGISK_RENOVATE_REPOSITORY: "magisk3171/shared/magisk-xposed-kit"
   MAGISK_CANCEL_OLDER_MR_PIPELINES: "true"

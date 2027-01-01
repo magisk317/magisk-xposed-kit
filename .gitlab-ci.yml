@@ -98,7 +98,11 @@ gradle:publish:dev:
     # it never exports the Gradle property, so a bare ./gradlew publish would
     # silently fall back to the catalog compileSdk (DEV) and look for
     # platforms;android-DEV inside the channel the job asked for.
-    - ./gradlew --no-daemon --console=plain -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
+        # The publishing task graph runs KGP/maven-publish code that touches
+    # Task.project at execution time, so gradle detects the incompatibility
+    # and silently disables the configuration cache anyway. Opt out
+    # explicitly: a publish job runs once, the cache never pays back here.
+    - ./gradlew --no-daemon --console=plain --no-configuration-cache -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
 
 gradle:publish:release:
   extends: .magisk_kit_gradle_base
@@ -117,7 +121,7 @@ gradle:publish:release:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
   script:
     - export MAGISK_PUBLISH_VERSION="${CI_COMMIT_TAG#v}"
-    - ./gradlew --no-daemon --console=plain -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
+    - ./gradlew --no-daemon --console=plain --no-configuration-cache -PcompileSdk="$MAGISK_ANDROID_COMPILE_SDK" publish
 
 renovate:gitlab:
   extends: .magisk_renovate_gitlab
